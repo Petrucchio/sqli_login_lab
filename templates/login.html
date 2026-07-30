@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Login Demo — Laboratório SQLi (fins didáticos)</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 500px; margin: 60px auto; padding: 0 20px; }
+        h1 { color: #333; }
+        .aviso { background: #fff3cd; border: 1px solid #ffeeba; padding: 10px 15px; border-radius: 6px; margin-bottom: 20px; font-size: 14px; }
+        form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        label { font-weight: bold; }
+        input[type="text"], input[type="password"] { padding: 8px 10px; font-size: 14px; }
+        button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+        .mensagem { padding: 10px 15px; border-radius: 6px; margin-bottom: 15px; }
+        .sucesso { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .falha { background: #fdecea; border: 1px solid #f5c6cb; color: #b00020; }
+        .query { font-family: monospace; background: #eee; padding: 8px; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <h1>Login Demo</h1>
+
+    <div class="aviso">
+        ⚠️ Esta aplicação é um laboratório <strong>intencionalmente vulnerável</strong>
+        a SQL Injection, criado apenas para estudo (baseado no laboratório da PortSwigger).
+        Nunca use este padrão de código em produção.
+    </div>
+
+    {% if mensagem %}
+        <div class="mensagem {{ 'sucesso' if sucesso else 'falha' }}">{{ mensagem }}</div>
+    {% endif %}
+
+    <form action="/login" method="post">
+        <label for="username">Usuário:</label>
+        <input type="text" id="username" name="username" placeholder="Ex: administrator">
+
+        <label for="password">Senha:</label>
+        <input type="password" id="password" name="password" placeholder="Senha">
+
+        <button type="submit">Entrar</button>
+    </form>
+
+    {% if query_executada %}
+        <p><strong>Consulta SQL executada (apenas para fins didáticos):</strong></p>
+        <div class="query">{{ query_executada }}</div>
+    {% endif %}
+</body>
+</html>
