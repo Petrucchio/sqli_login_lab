@@ -82,6 +82,44 @@ o SQLite aceita ambas as formas)
 A página exibe, para fins didáticos, a consulta SQL exatamente como foi
 executada, então dá pra acompanhar visualmente o efeito do payload.
 
+## Versão corrigida (app_secure.py)
+
+O arquivo `app_secure.py` é a mesma aplicação, mas com a vulnerabilidade
+corrigida, usando **consulta parametrizada** (prepared statement) em vez de
+concatenação de string:
+
+```python
+# Vulnerável (app.py) — os valores do usuário viram parte do comando SQL
+query = f"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'"
+cur.execute(query)
+
+# Corrigido (app_secure.py) — os valores são passados à parte, como parâmetros
+query = "SELECT * FROM users WHERE username = ? AND password = ?"
+cur.execute(query, (username, password))
+```
+
+Com os placeholders `?`, o driver `sqlite3` sempre trata os valores
+recebidos como **dado**, nunca como parte do comando SQL — mesmo que o
+usuário digite aspas, `--`, `OR '1'='1'`, etc.
+
+### Como rodar a versão segura
+
+```bash
+python app_secure.py
+```
+
+Sobe na porta **5001** (para poder rodar ao mesmo tempo que a versão
+vulnerável, que usa a porta 5000): `http://127.0.0.1:5001/`
+
+### Comparando os dois comportamentos
+
+| Payload em `username`          | app.py (vulnerável)                          | app_secure.py (corrigido)  |
+|----------------------------------|-----------------------------------------------|-------------------------------|
+| `administrator` + senha certa    | Login realizado com sucesso                   | Mesmo comportamento           |
+| `administrator` + senha errada   | Credenciais inválidas                         | Mesmo comportamento           |
+| `administrator'--`               | Bypassa a senha, login aceito                 | Credenciais inválidas         |
+| `' OR '1'='1'--`                 | Bypassa a senha, login aceito                 | Credenciais inválidas         |
+
 ## Próximo passo sugerido
 
 Assim como no laboratório anterior (filtro de categoria), a correção
@@ -98,4 +136,10 @@ guardar apenas um hash da senha, gerado com uma função própria para isso,
 como bcrypt ou argon2. Isso foge do escopo deste laboratório, que foca
 especificamente na vulnerabilidade de SQL Injection.)
 
+## Observação sobre o conteúdo
 
+Não verifiquei se a estrutura corresponde 100% ao laboratório oficial da
+PortSwigger (posso ter tomado liberdades didáticas nos nomes de usuários e
+senhas) — recomendo comparar com o laboratório real na plataforma Web
+Security Academy caso o objetivo seja replicar o exercício oficial com
+fidelidade total.

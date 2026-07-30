@@ -1,10 +1,23 @@
 """
-app.py — laboratório didático de SQL Injection em formulário de login.
+app_secure.py — mesma aplicação de login, mas CORRIGIDA contra SQL Injection.
 
-ATENÇÃO: este código contém uma vulnerabilidade de SQL Injection DE PROPÓSITO,
-reproduzindo o cenário clássico do laboratório da PortSwigger "SQL injection
-vulnerability allowing login bypass". NÃO use este padrão de código
-(concatenação de strings em SQL, senha em texto plano) em aplicações reais.
+Diferença em relação ao app.py vulnerável:
+  - A query NÃO é montada por concatenação/f-string.
+  - Os valores digitados pelo usuário (username e password) são passados
+    separadamente, como parâmetros, usando '?' como placeholder. O driver
+    sqlite3 cuida de tratá-los sempre como DADO, nunca como parte do
+    comando SQL.
+
+Isso impede payloads como "administrator'--" de comentar a checagem da
+senha, porque o apóstrofo deixa de ter qualquer significado especial —
+ele é buscado literalmente como parte do texto do username.
+
+OBS: por simplicidade, este laboratório mantém a senha em texto plano no
+banco, como no app.py original, para manter o foco exclusivamente na
+correção do SQL Injection. Em uma aplicação real, senha NUNCA deve ser
+armazenada em texto plano — o correto é guardar um hash gerado com uma
+função própria para isso, como bcrypt ou argon2, e comparar hashes no
+login, nunca o texto puro.
 
 Execute 'python db.py' antes de rodar este arquivo, para criar o banco.
 """
@@ -24,24 +37,24 @@ def get_db_connection():
 
 @app.route("/", methods=["GET"])
 def index():
-    """Exibe o formulário de login."""
     return render_template("login.html", mensagem=None, sucesso=None, query_executada=None)
 
 
 @app.route("/login", methods=["POST"])
 def login():
     """
-    Rota vulnerável: autentica o usuário.
+    Rota corrigida: usa consulta parametrizada.
 
-    A consulta é montada por concatenação de strings, exatamente como no
-    laboratório original da PortSwigger, o que permite bypass de
-    autenticação via SQL Injection. Exemplos de payloads clássicos no
-    campo 'username' (o campo 'password' pode ficar em branco ou com
-    qualquer valor):
+    Tente os mesmos payloads que funcionavam no app.py vulnerável, por
+    exemplo:
 
         administrator'--
         administrator' OR '1'='1
-        ' OR '1'='1'--
+
+    Eles não vão mais causar bypass de autenticação — o apóstrofo é
+    tratado como um caractere normal do texto buscado no campo username,
+    e não como parte do comando SQL. O resultado será "Credenciais
+    inválidas", porque não existe usuário com esse nome literal.
     """
     username = request.form.get("username", "")
     password = request.form.get("password", "")
@@ -49,17 +62,15 @@ def login():
     conn = get_db_connection()
     cur = conn.cursor()
 
-    # --- CONSULTA VULNERÁVEL (propositalmente) ---
-    query = f"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'"
+    # --- CONSULTA SEGURA (parametrizada) ---
+    query = "SELECT * FROM users WHERE username = ? AND password = ?"
 
     usuario = None
     erro_sql = None
     try:
-        cur.execute(query)
+        cur.execute(query, (username, password))
         usuario = cur.fetchone()
     except sqlite3.Error as e:
-        # Em uma aplicação real, nunca exponha o erro de SQL ao usuário.
-        # Aqui deixamos visível de propósito para fins didáticos.
         erro_sql = f"Erro SQL: {e}"
     finally:
         conn.close()
@@ -74,11 +85,18 @@ def login():
         mensagem = "Credenciais inválidas"
         sucesso = False
 
+    # Mostramos a query "modelo" (com os placeholders) e os valores
+    # recebidos separadamente, só para fins didáticos — para deixar claro
+    # que o valor do usuário nunca entra na string do comando SQL.
+    query_exibida = (
+        f"{query}   -- parâmetros enviados separadamente: "
+        f"username={username!r}, password={'*' * len(password) if password else ''!r}"
+    )
+
     return render_template(
-        "login.html", mensagem=mensagem, sucesso=sucesso, query_executada=query
+        "login.html", mensagem=mensagem, sucesso=sucesso, query_executada=query_exibida
     )
 
 
 if __name__ == "__main__":
-    # debug=True apenas para fins de laboratório/estudo local.
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5001)
